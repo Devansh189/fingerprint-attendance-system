@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SmartAttend — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --bg: #080b12; --bg2: #0d1117; 
+  --surface: rgba(255,255,255,0.04); --surface-hover: rgba(255,255,255,0.07);
+  --border: rgba(255,255,255,0.12); 
+  --border-strong: rgba(255,255,255,0.22);
+  --accent: #4f8ef7; --accent2: #7c6cfc; --green: #23d18b; --red: #f75f5f; --amber: #f5a623;
+  --text: #ffffff; 
+  --text2: #cbd5e1; 
+  --text3: #94a3b8; 
+  --font: 'Sora', sans-serif; --mono: 'DM Mono', monospace;
+  --radius: 14px; --radius-sm: 8px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+body { 
+  font-family: var(--font); background: var(--bg); color: var(--text); 
+  min-height: 100vh; overflow-x: hidden; 
+  /* These lines force the sharp text rendering */
+  -webkit-font-smoothing: antialiased; 
+  -moz-osx-font-smoothing: grayscale; 
+  text-rendering: optimizeLegibility;
+}
+
+body::before { 
+  content: ''; position: fixed; inset: 0; 
+  background: radial-gradient(ellipse 80% 50% at 20% -10%, rgba(79,142,247,0.12) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 80% 110%, rgba(124,108,252,0.10) 0%, transparent 60%); 
+  pointer-events: none; z-index: 0; 
+}
+nav {
+  position: sticky; top: 0; z-index: 100;
+  height: 60px; display: flex; align-items: center;
+  padding: 0 32px; gap: 4px;
+  background: rgba(8,11,18,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand { display:flex; align-items:center; gap:10px; margin-right:auto; }
+.nav-logo {
+  width:30px; height:30px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px;
+}
+.nav-name {
+  font-size:15px; font-weight:700; letter-spacing:-0.3px;
+  background: linear-gradient(90deg, var(--text), var(--text2));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+}
+nav a {
+  color:var(--text2); text-decoration:none; padding:6px 12px;
+  border-radius:var(--radius-sm); font-size:13px; font-weight:500;
+  transition:all .2s; letter-spacing:-0.1px;
+}
+nav a:hover { color:var(--text); background:var(--surface); }
+nav a.active { color:var(--text); background:var(--surface); border:1px solid var(--border-strong); }
+ 
+.page { max-width:1240px; margin:0 auto; padding:32px 24px; position:relative; z-index:1; }
+ 
+.page-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:28px; flex-wrap:wrap; gap:16px; }
+.page-header-left h1 { font-size:26px; font-weight:800; letter-spacing:-0.8px; }
+.page-header-left p { font-size:13px; color:var(--text2); margin-top:4px; }
+.date-chip {
+  display:flex; align-items:center; gap:6px; padding:6px 14px;
+  background:var(--surface); border:1px solid var(--border); border-radius:20px;
+  font-size:12px; color:var(--text2); font-family:var(--mono);
+}
+ 
+.status-banner {
+  border-radius:var(--radius); padding:20px 24px; margin-bottom:20px;
+  display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:16px; border:1px solid; transition:all .4s;
+}
+.status-banner.active { border-color:rgba(35,209,139,0.3); background:rgba(35,209,139,0.05); }
+.status-banner.inactive { border-color:rgba(247,95,95,0.2); background:rgba(247,95,95,0.04); }
+.banner-left { display:flex; align-items:center; gap:14px; }
+.banner-indicator {
+  display:flex; align-items:center; gap:8px; padding:6px 14px;
+  border-radius:20px; font-size:12px; font-weight:600; letter-spacing:0.3px;
+}
+.status-banner.active .banner-indicator { background:rgba(35,209,139,0.15); color:var(--green); border:1px solid rgba(35,209,139,0.3); }
+.status-banner.inactive .banner-indicator { background:rgba(247,95,95,0.1); color:var(--red); border:1px solid rgba(247,95,95,0.2); }
+.pulse-dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.status-banner.active .pulse-dot { animation:pulse 1.5s infinite; }
+@keyframes pulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(35,209,139,0.5); }
+  50% { box-shadow:0 0 0 6px rgba(35,209,139,0); }
+}
+.banner-info h3 { font-size:15px; font-weight:600; letter-spacing:-0.3px; }
+.banner-info p { font-size:12px; color:var(--text2); margin-top:2px; }
+ 
+.control-panel {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:22px 24px; margin-bottom:20px;
+  position:relative; overflow:hidden;
+}
+.control-panel::after {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+}
+.cp-label { font-size:11px; font-weight:600; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:14px; }
+.cp-row { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+.field { display:flex; flex-direction:column; gap:7px; flex:1; min-width:200px; }
+.field label { font-size:11px; font-weight:600; color:var(--text2); letter-spacing:0.3px; }
+.field select {
+  background:var(--bg2); color:var(--text); border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm); padding:10px 36px 10px 14px;
+  font-family:var(--font); font-size:13px; font-weight:500;
+  outline:none; cursor:pointer; transition:border-color .2s, box-shadow .2s;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%234a5568' d='M5 7L0 2h10z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 14px center;
+}
+.field select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,142,247,0.12); }
+.field select:disabled { opacity:.4; cursor:not-allowed; }
+.btn-start {
+  padding:10px 28px; border-radius:var(--radius-sm); border:none;
+  background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff;
+  font-family:var(--font); font-size:13px; font-weight:700; cursor:pointer;
+  transition:all .2s; white-space:nowrap; letter-spacing:-0.2px;
+  box-shadow:0 4px 20px rgba(79,142,247,0.3);
+}
+.btn-start:hover { transform:translateY(-1px); box-shadow:0 6px 24px rgba(79,142,247,0.4); }
+.btn-stop {
+  padding:10px 28px; border-radius:var(--radius-sm);
+  border:1px solid rgba(247,95,95,0.4); background:rgba(247,95,95,0.1); color:var(--red);
+  font-family:var(--font); font-size:13px; font-weight:700; cursor:pointer;
+  transition:all .2s; white-space:nowrap; letter-spacing:-0.2px;
+}
+.btn-stop:hover { background:rgba(247,95,95,0.18); transform:translateY(-1px); }
+.btn-start:disabled, .btn-stop:disabled { opacity:.5; cursor:not-allowed; transform:none !important; }
+ 
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+@media(max-width:900px) { .stats { grid-template-columns:repeat(2,1fr); } }
+.stat-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:20px; transition:border-color .2s, transform .2s;
+  animation:fadeUp .5s ease both;
+}
+.stat-card:hover { border-color:var(--border-strong); transform:translateY(-2px); }
+.stat-card:nth-child(1){animation-delay:.05s}
+.stat-card:nth-child(2){animation-delay:.10s}
+.stat-card:nth-child(3){animation-delay:.15s}
+.stat-card:nth-child(4){animation-delay:.20s}
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.stat-icon { width:36px; height:36px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:16px; margin-bottom:14px; }
+.stat-label { font-size:11px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:6px; }
+.stat-value { font-size:32px; font-weight:800; letter-spacing:-1.5px; font-family:var(--mono); line-height:1; }
+ 
+.charts { display:grid; grid-template-columns:1.8fr 1fr; gap:14px; margin-bottom:20px; }
+@media(max-width:768px) { .charts { grid-template-columns:1fr; } }
+.chart-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:22px; animation:fadeUp .5s ease .25s both;
+}
+.chart-title { font-size:11px; font-weight:600; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:18px; }
+ 
+.table-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  overflow:hidden; animation:fadeUp .5s ease .3s both;
+}
+.table-head {
+  padding:16px 22px; display:flex; align-items:center; justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.table-head h3 { font-size:13px; font-weight:600; letter-spacing:-0.2px; }
+.badge {
+  padding:3px 10px; background:var(--surface-hover); border:1px solid var(--border);
+  border-radius:20px; font-size:11px; font-weight:600; color:var(--text2); font-family:var(--mono);
+}
+table { width:100%; border-collapse:collapse; }
+th { 
+  padding: 12px 22px; 
+  text-align: left; 
+  font-size: 11px; 
+  font-weight: 700; 
+  color: var(--text2); 
+  text-transform: uppercase; 
+  letter-spacing: 1px; 
+  border-bottom: 1px solid var(--border); 
+  background: rgba(0,0,0,0.4); 
+  position: sticky; 
+  top: 0; 
+  z-index: 10; 
+}
+td { padding:12px 22px; font-size:13px; border-bottom:1px solid rgba(255,255,255,0.04); transition:background .15s; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:var(--surface-hover); }
+.subj-tag {
+  display:inline-flex; align-items:center; padding:3px 10px; border-radius:20px;
+  font-size:11px; font-weight:600; background:rgba(79,142,247,0.12); color:var(--accent);
+  border:1px solid rgba(79,142,247,0.2); letter-spacing:0.2px;
+}
+.empty { text-align:center; padding:52px; color:var(--text2); }
+.empty-icon { font-size:40px; margin-bottom:12px; opacity:0.5; }
+.empty h4 { font-size:15px; font-weight:600; margin-bottom:6px; color:var(--text); }
+.empty p { font-size:13px; }
+ 
+.toast {
+  position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:var(--radius-sm);
+  font-size:13px; font-weight:500; transform:translateY(80px); opacity:0;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1); z-index:999;
+  backdrop-filter:blur(10px); border:1px solid var(--border);
+  background:rgba(13,17,23,0.9); max-width:300px;
+}
+.toast.show { transform:translateY(0); opacity:1; }
+.toast.ok { border-color:rgba(35,209,139,0.4); color:var(--green); }
+.toast.err { border-color:rgba(247,95,95,0.4); color:var(--red); }
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">⚡</div>
+    <span class="nav-name">SmartAttend</span>
+  </div>
+  <a href="/" class="active">Dashboard</a>
+  <a href="/students">Students</a>
+  <a href="/subjects">Subjects</a>
+  <a href="/records">Records</a>
+  <a href="/report">Report</a>
+  <a href="/export">Export</a>
+</nav>
+ 
+<div class="page">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1>Dashboard</h1>
+      <p>Real-time attendance overview</p>
+    </div>
+    <div class="date-chip">📅 {{ today }}</div>
+  </div>
+ 
+  <div class="status-banner {% if attendance_active %}active{% else %}inactive{% endif %}" id="statusBanner">
+    <div class="banner-left">
+      <div class="banner-indicator">
+        <div class="pulse-dot"></div>
+        {% if attendance_active %}LIVE{% else %}OFFLINE{% endif %}
+      </div>
+      <div class="banner-info">
+        <h3 id="bannerTitle">{% if attendance_active %}Attendance Active — {{ current_subject }}{% else %}Attendance Inactive{% endif %}</h3>
+        <p id="bannerSub">{% if attendance_active %}Students can scan their fingerprint now{% else %}Select a subject below and press Start{% endif %}</p>
+      </div>
+    </div>
+  </div>
+ 
+  <div class="control-panel">
+    <div class="cp-label">Teacher Controls</div>
+    <div class="cp-row">
+      <div class="field">
+        <label>Select Subject</label>
+        <select id="subjectSelect" {% if attendance_active %}disabled{% endif %}>
+          <option value="">— Choose subject —</option>
+          {% for s in subjects %}
+          <option value="{{ s }}" {% if s == current_subject %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="{% if attendance_active %}btn-stop{% else %}btn-start{% endif %}" id="toggleBtn" onclick="toggleAttendance()">
+        {% if attendance_active %}⏹ Stop Attendance{% else %}▶ Start Attendance{% endif %}
+      </button>
+    </div>
+  </div>
+ 
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(35,209,139,0.12)">✅</div>
+      <div class="stat-label">Today Present</div>
+      <div class="stat-value" style="color:var(--green)">{{ total_today }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(79,142,247,0.12)">👥</div>
+      <div class="stat-label">Total Students</div>
+      <div class="stat-value" style="color:var(--accent)">{{ total_students }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(124,108,252,0.12)">📚</div>
+      <div class="stat-label">Active Subject</div>
+      <div class="stat-value" style="font-size:14px;padding-top:8px;letter-spacing:-0.3px">
+        {% if attendance_active %}<span style="color:var(--green)">{{ current_subject }}</span>
+        {% else %}<span style="color:var(--text3);font-size:13px">None</span>{% endif %}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:rgba(245,166,35,0.12)">📊</div>
+      <div class="stat-label">Classes Today</div>
+      <div class="stat-value" style="color:var(--amber)">{{ subject_data | length }}</div>
+    </div>
+  </div>
+ 
+  <div class="charts">
+    <div class="chart-card">
+      <div class="chart-title">Last 7 Days Attendance</div>
+      <canvas id="lineChart" height="100"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Subject Breakdown Today</div>
+      {% if subject_data %}
+        <canvas id="pieChart" height="160"></canvas>
+      {% else %}
+        <div class="empty" style="padding:32px">
+          <div class="empty-icon">📊</div>
+          <p>No data yet today</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+ 
+  <div class="table-card">
+    <div class="table-head">
+      <h3>Today's Attendance — {{ today }}</h3>
+      <span class="badge">{{ total_today }} records</span>
+    </div>
+    {% if today_records %}
+    <table>
+      <thead>
+        <tr><th>#</th><th>Name</th><th>Branch</th><th>Year</th><th>Subject</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+        {% for r in today_records %}
+        <tr>
+          <td style="color:var(--text3);font-family:var(--mono);font-size:12px">{{ loop.index }}</td>
+          <td style="font-weight:600;letter-spacing:-0.2px">{{ r.name }}</td>
+          <td style="color:var(--text2)">{{ r.branch }}</td>
+          <td style="color:var(--text2)">{{ r.year }}{% if r.year==1 %}st{% elif r.year==2 %}nd{% elif r.year==3 %}rd{% else %}th{% endif %}</td>
+          <td><span class="subj-tag">{{ r.subject }}</span></td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--text2)">{{ r.timestamp.split(' ')[1] if r.timestamp and ' ' in r.timestamp else r.timestamp }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">👆</div>
+      <h4>No attendance yet</h4>
+      <p>Select a subject → Start → Students scan fingerprint</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+ 
+<script>
+new Chart(document.getElementById('lineChart').getContext('2d'), {
+  type: 'line',
+  data: {
+    labels: {{ labels | tojson }},
+    datasets: [{
+      label: 'Present', data: {{ counts | tojson }},
+      borderColor: '#4f8ef7', backgroundColor: 'rgba(79,142,247,0.08)',
+      tension: 0.4, fill: true, pointBackgroundColor: '#4f8ef7',
+      pointRadius: 4, pointHoverRadius: 6, borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display:false }, tooltip: { backgroundColor:'rgba(13,17,23,0.9)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, titleColor:'#f0f4ff', bodyColor:'#8b95a8', padding:10, cornerRadius:8 }},
+    scales: {
+      x: { grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#4a5568', font:{ size:11 } } },
+      y: { grid:{ color:'rgba(255,255,255,0.04)' }, ticks:{ color:'#4a5568', stepSize:1, font:{ size:11 } }, beginAtZero:true }
+    }
+  }
+});
+ 
+{% if subject_data %}
+new Chart(document.getElementById('pieChart').getContext('2d'), {
+  type: 'doughnut',
+  data: {
+    labels: {{ subject_data | map(attribute='subject') | list | tojson }},
+    datasets: [{ data: {{ subject_data | map(attribute='cnt') | list | tojson }}, backgroundColor: ['#4f8ef7','#23d18b','#f5a623','#f75f5f','#7c6cfc','#06b6d4'], borderWidth:0, hoverOffset:6 }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position:'bottom', labels:{ color:'#8b95a8', padding:12, font:{ size:11, family:'Sora' }, boxWidth:10 }}, tooltip:{ backgroundColor:'rgba(13,17,23,0.9)', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, cornerRadius:8 }},
+    cutout: '65%'
+  }
+});
+{% endif %}
+ 
+async function toggleAttendance() {
+  const btn = document.getElementById('toggleBtn');
+  const sel = document.getElementById('subjectSelect');
+  const isStop = btn.classList.contains('btn-stop');
+  if (!isStop) {
+    const subject = sel.value.trim();
+    if (!subject) { showToast('⚠ Please select a subject first', 'err'); sel.style.borderColor='#f75f5f'; setTimeout(()=>sel.style.borderColor='',2000); return; }
+    btn.disabled=true; btn.textContent='Starting...';
+    try {
+      const res = await fetch('/toggle', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`action=on&subject=${encodeURIComponent(subject)}` });
+      const data = await res.json();
+      if (data.status === 'active') {
+        document.getElementById('statusBanner').className='status-banner active';
+        document.getElementById('bannerTitle').textContent='Attendance Active — '+subject;
+        document.getElementById('bannerSub').textContent='Students can scan their fingerprint now';
+        btn.className='btn-stop'; btn.textContent='⏹ Stop Attendance'; btn.disabled=false; sel.disabled=true;
+        showToast('✅ '+subject+' attendance started!','ok');
+      } else { btn.disabled=false; btn.textContent='▶ Start Attendance'; showToast('❌ '+(data.message||'Error'),'err'); }
+    } catch(e) { btn.disabled=false; btn.textContent='▶ Start Attendance'; showToast('❌ Could not connect to server','err'); }
+  } else {
+    btn.disabled=true; btn.textContent='Stopping...';
+    try {
+      const res = await fetch('/toggle', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`action=off` });
+      const data = await res.json();
+      if (data.status === 'inactive') {
+        document.getElementById('statusBanner').className='status-banner inactive';
+        document.getElementById('bannerTitle').textContent='Attendance Inactive';
+        document.getElementById('bannerSub').textContent='Select a subject below and press Start';
+        btn.className='btn-start'; btn.textContent='▶ Start Attendance'; btn.disabled=false; sel.disabled=false; sel.value='';
+        showToast('⏹ Attendance stopped!','ok');
+        setTimeout(()=>location.reload(),1500);
+      }
+    } catch(e) { btn.disabled=false; btn.textContent='⏹ Stop Attendance'; showToast('❌ Could not connect to server','err'); }
+  }
+}
+ 
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent=msg; t.className='toast '+type+' show';
+  setTimeout(()=>t.className='toast',3500);
+}
+{% if attendance_active %}setTimeout(()=>location.reload(),8000);{% endif %}
+</script>
+</body>
+</html>
